@@ -10,11 +10,14 @@ Actions, each with id (the account id):
 - status: the state ('starting', 'ready', 'ended' or 'none'), the current page and the seconds left.
 - snapshot: optional data { screenshot (default true), full_page (default false) }. A screenshot plus the visible text, headings, links, buttons and inputs of the page. Elements carry refs like [e12] that stay the same while the page stays open. full_page also lists what is below the visible part.
 - navigate: data { url, screenshot (default true) }. Opens an https page on facebook.com or messenger.com and returns its snapshot. Settings, password, security, payment, ads, login, checkpoint and encrypted chat pages are blocked, and so is every other site.
+- scroll: optional data { direction ('down' default, or 'up'), amount ('page' default, or 'small' for about a third of a screen), screenshot (default true) }. Scrolls the main part of the page, or the open dialog, the way a person does and returns the new snapshot. It says how far the page moved and when the end is reached. Use it to read further down a feed, a group, a profile or a chat.
 - end: closes the browser. Always end the session as soon as you are done.
 
-It cannot click, type, scroll, send messages, post, add friends or join groups, so the refs are only for describing the page for now. It never runs JavaScript you supply and never returns cookies, passwords or a link to watch the browser. Use the other tools to act.
+After navigate and scroll the snapshot waits up to 6 seconds for the page to finish loading. If it was still loading, the snapshot says so: take another snapshot a moment later instead of assuming the page is empty.
 
-Limits: one session at a time per MessengerFlow user, 6 sessions and 60 browser minutes per Facebook account in any 24 hours, a session ends after 5 minutes without a call and after 15 minutes in total, at most 40 pages per session, and pages open a few seconds apart. While a session runs, campaigns and other work on that account wait. Errors start with a code: CAPACITY, DAILY_LIMIT and ACCOUNT_BUSY mean try again later; ACCOUNT_NOT_READY and WARMING_UP mean the account cannot be used now, so do not retry; NOT_ALLOWED_URL means the page is off limits.
+It cannot click, type, send messages, post, add friends or join groups, so the refs are only for describing the page for now. It never runs JavaScript you supply and never returns cookies, passwords or a link to watch the browser. Use the other tools to act.
+
+Limits: one session at a time per MessengerFlow user, 6 sessions and 60 browser minutes per Facebook account in any 24 hours, a session ends after 5 minutes without a call and after 15 minutes in total, at most 40 pages and 60 scrolls per session, and pages open and scroll a few seconds apart. While a session runs, campaigns and other work on that account wait. Errors start with a code: CAPACITY, DAILY_LIMIT and ACCOUNT_BUSY mean try again later; ACCOUNT_NOT_READY and WARMING_UP mean the account cannot be used now, so do not retry; NOT_ALLOWED_URL means the page is off limits.
 
 If the account hits a captcha or login check, the session ends with CHECKPOINT and a Live Session link. Stop, tell the user what happened and give them the link so they can sign in themselves. Do not try to get past it. The user opening a Live Session on the account also ends the agent session.`
 
@@ -33,12 +36,14 @@ const defaultDeps: BrowserDeps = {
   now: () => Date.now(),
 }
 
-export type BrowserAction = 'start' | 'status' | 'snapshot' | 'navigate' | 'end'
+export type BrowserAction = 'start' | 'status' | 'snapshot' | 'navigate' | 'scroll' | 'end'
 
 export interface BrowserData {
   url?: string
   screenshot?: boolean
   full_page?: boolean
+  direction?: 'down' | 'up'
+  amount?: 'page' | 'small'
 }
 
 function unwrap(response: any) {
@@ -52,8 +57,23 @@ function endedFailure(status: any) {
   return failure(`${code}: ${message}${link}`)
 }
 
+function scrollNote(scroll: any) {
+  const edge = scroll.direction === 'up' ? 'top' : 'bottom'
+  if (!scroll.moved_px) return `[did not move: already at the ${edge} of this part of the page]`
+  const where = scroll.at_end ? `, now at the ${edge} of this part of the page` : ''
+  return `[scrolled ${scroll.direction} ${scroll.moved_px} px${where}]`
+}
+
+function loadingNote(result: any) {
+  const seconds = Math.round((result.waited_ms ?? 0) / 1000)
+  const what = result.still_loading?.length ? ` (${result.still_loading.join(', ')})` : ''
+  return `[the page was still loading after ${seconds} seconds${what}; take another snapshot in a moment]`
+}
+
 function snapshotResult(result: any) {
   const notes = [`[session: ${result.expires_in_seconds ?? '?'} seconds left]`]
+  if (result.scroll) notes.push(scrollNote(result.scroll))
+  if (result.settled === false) notes.push(loadingNote(result))
   if (result.screenshot_error) notes.push(`[${result.screenshot_error}]`)
   return successWithImage(`${result.text ?? ''}\n\n${notes.join('\n')}`, result.screenshot || undefined)
 }
@@ -91,6 +111,16 @@ export async function runBrowserAction(action: BrowserAction, id: string, data: 
         method: 'POST',
         body: { action: 'navigate', url: data.url, screenshot: data.screenshot ?? true },
       })))
+    case 'scroll':
+      return snapshotResult(unwrap(await deps.api(`${path}/act`, {
+        method: 'POST',
+        body: {
+          action: 'scroll',
+          direction: data.direction ?? 'down',
+          amount: data.amount ?? 'page',
+          screenshot: data.screenshot ?? true,
+        },
+      })))
     case 'end':
       return success(unwrap(await deps.api(path, { method: 'DELETE' })))
   }
@@ -101,12 +131,14 @@ export function registerBrowserTools(server: McpServer) {
     'manage_browser',
     DESCRIPTION,
     {
-      action: z.enum(['start', 'status', 'snapshot', 'navigate', 'end']).describe('Action to perform'),
+      action: z.enum(['start', 'status', 'snapshot', 'navigate', 'scroll', 'end']).describe('Action to perform'),
       id: z.guid().describe('Account ID'),
       data: z.object({
         url: z.string().optional().describe('navigate: https address on facebook.com or messenger.com'),
-        screenshot: z.boolean().optional().describe('snapshot, navigate: include a screenshot (default true)'),
+        screenshot: z.boolean().optional().describe('snapshot, navigate, scroll: include a screenshot (default true)'),
         full_page: z.boolean().optional().describe('snapshot: list the whole page, not only the visible part (default false)'),
+        direction: z.enum(['down', 'up']).optional().describe("scroll: 'down' (default) or 'up'"),
+        amount: z.enum(['page', 'small']).optional().describe("scroll: 'page' (default) or 'small', about a third of a screen"),
       }).optional().describe('Fields for the action, listed in the tool description'),
     },
     { title: 'Account browser', readOnlyHint: false, destructiveHint: false, openWorldHint: true },

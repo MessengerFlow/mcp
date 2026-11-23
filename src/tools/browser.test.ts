@@ -108,3 +108,42 @@ test('end closes the session with DELETE', async () => {
   assert.equal(JSON.parse(textOf(result)).ended, true)
   assert.deepEqual(calls[0], { path: `/accounts/${ID}/browser`, options: { method: 'DELETE' } })
 })
+
+test('scroll defaults to a page down and reports how far it moved', async () => {
+  const { deps, calls } = fakeDeps([{
+    text: 'url: https://www.facebook.com/', screenshot: 'aGVsbG8=', expires_in_seconds: 600, settled: true, waited_ms: 700,
+    scroll: { direction: 'down', amount: 'page', moved_px: 860, at_end: false },
+  }])
+  const result: any = await runBrowserAction('scroll', ID, {}, deps)
+
+  assert.equal(result.isError, undefined)
+  assert.equal(result.content.length, 2)
+  assert.deepEqual(calls[0], { path: `/accounts/${ID}/browser/act`, options: { method: 'POST', body: { action: 'scroll', direction: 'down', amount: 'page', screenshot: true } } })
+  assert.match(textOf(result), /\[scrolled down 860 px\]/)
+  assert.doesNotMatch(textOf(result), /still loading/)
+})
+
+test('scroll passes direction, amount and screenshot through', async () => {
+  const { deps, calls } = fakeDeps([{ text: 'url: x', scroll: { direction: 'up', amount: 'small', moved_px: 300, at_end: true } }])
+  const result: any = await runBrowserAction('scroll', ID, { direction: 'up', amount: 'small', screenshot: false }, deps)
+  assert.deepEqual(calls[0].options.body, { action: 'scroll', direction: 'up', amount: 'small', screenshot: false })
+  assert.equal(result.content.length, 1)
+  assert.match(textOf(result), /scrolled up 300 px, now at the top of this part of the page/)
+})
+
+test('a scroll that cannot move says it is at the end', async () => {
+  const { deps } = fakeDeps([{ text: 'url: x', scroll: { direction: 'down', amount: 'page', moved_px: 0, at_end: true } }])
+  const result: any = await runBrowserAction('scroll', ID, {}, deps)
+  assert.match(textOf(result), /did not move: already at the bottom/)
+})
+
+test('a page that was still loading is called out so the agent looks again', async () => {
+  const { deps } = fakeDeps([{ text: 'url: x', settled: false, waited_ms: 6012, still_loading: ['loading indicators'] }])
+  const result: any = await runBrowserAction('navigate', ID, { url: 'https://www.messenger.com/t/1' }, deps)
+  assert.match(textOf(result), /still loading after 6 seconds \(loading indicators\); take another snapshot/)
+})
+
+test('scroll limit errors keep their code', async () => {
+  const { deps } = fakeDeps([new ApiError(429, 'SCROLL_LIMIT: This session has scrolled 60 times.')])
+  await assert.rejects(runBrowserAction('scroll', ID, {}, deps), /^ApiError: SCROLL_LIMIT/)
+})
