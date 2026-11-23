@@ -213,6 +213,14 @@ app.get('/health', (_req, res) => {
   res.json({ status: 'ok' })
 })
 
+app.get('/robots.txt', (_req, res) => {
+  res.type('text/plain').send('User-agent: *\nDisallow: /\n')
+})
+
+app.get('/', (_req, res) => {
+  res.redirect(301, 'https://messengerflow.com/docs/integrations/mcp-server')
+})
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`MCP remote server listening on port ${PORT}`)
   console.log(`Issuer: ${ISSUER_URL}`)
