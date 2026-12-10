@@ -12,6 +12,7 @@ Actions and their fields:
 - get_leads: id, optional limit (max 100), offset, search, status
 - get_activity: id, optional limit (max 50)
 - add_account, remove_account: id, account_id
+- add_leads: id, leads [{ id (Facebook ID or username), name }] (max 100,000). Adds people to an existing campaign and spreads them across its accounts, so a new batch does not need a new campaign. Skips anyone already in this campaign or waiting in another of the user's open campaigns, and reopens a finished campaign. Counts toward the plan's import limit
 - update: id, data with any create field except collection and accounts
 - create: data {
     name (max 50 chars), collection (lead collection UUID, must be finished and contain leads),
@@ -42,7 +43,7 @@ export function registerCampaignTools(server: McpServer) {
     {
       action: z.enum([
         'list', 'get', 'create', 'update', 'start', 'stop', 'delete',
-        'get_leads', 'get_activity', 'get_count', 'add_account', 'remove_account',
+        'get_leads', 'get_activity', 'get_count', 'add_account', 'remove_account', 'add_leads',
       ]).describe('Action to perform'),
       id: z.guid().optional().describe('Campaign ID'),
       data: z.record(z.string(), z.unknown()).optional().describe('Fields for create/update, listed in the tool description'),
@@ -51,9 +52,11 @@ export function registerCampaignTools(server: McpServer) {
       offset: z.number().optional().describe('Rows to skip'),
       search: z.string().optional().describe('Search query'),
       status: z.string().optional().describe('Lead status filter for get_leads'),
+      leads: z.array(z.object({ id: z.string(), name: z.string().optional() })).optional()
+        .describe('People to add for add_leads'),
     },
     { title: 'Campaigns', destructiveHint: true, openWorldHint: true },
-    async ({ action, id, data, account_id, limit, offset, search, status }) => {
+    async ({ action, id, data, account_id, limit, offset, search, status, leads }) => {
       try {
         let result: unknown
 
@@ -100,6 +103,11 @@ export function registerCampaignTools(server: McpServer) {
             if (!id) return failure('Campaign ID is required')
             if (!account_id) return failure('Account ID is required')
             result = await api('/campaigns/accounts', { method: 'POST', body: { campaign_id: id, account_id } })
+            break
+          case 'add_leads':
+            if (!id) return failure('Campaign ID is required')
+            if (!leads?.length) return failure('leads is required')
+            result = await api('/campaigns/leads', { method: 'POST', body: { id, data: leads } })
             break
           case 'remove_account':
             if (!id) return failure('Campaign ID is required')
