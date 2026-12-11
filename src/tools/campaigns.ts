@@ -12,7 +12,7 @@ Actions and their fields:
 - get_leads: id, optional limit (max 100), offset, search, status
 - get_activity: id, optional limit (max 50)
 - add_account, remove_account: id, account_id
-- add_leads: id, leads [{ id (Facebook ID or username), name }] (max 100,000). Adds people to an existing campaign and spreads them across its accounts, so a new batch does not need a new campaign. Skips anyone already in this campaign or waiting in another of the user's open campaigns, and reopens a finished campaign. Counts toward the plan's import limit
+- add_leads: id, leads [{ id (Facebook ID or username), name }] (max 100,000). Adds people to an existing campaign and spreads them across its accounts, so a new batch does not need a new campaign. Skips anyone already in this campaign or waiting in another of the user's open campaigns, and reopens a finished campaign, paused if reopening it would go over the plan's campaign or account limits. When the campaign was built from an import, new leads count toward the plan's import limit
 - update: id, data with any create field except collection and accounts
 - create: data {
     name (max 50 chars), collection (lead collection UUID, must be finished and contain leads),
