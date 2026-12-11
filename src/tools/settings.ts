@@ -12,7 +12,7 @@ Actions and their fields:
 - get_plan: no fields. Returns the plan, what it allows, current usage, and what every plan includes.
 - list_invoices: optional limit
 - billing_portal_link: no fields. Returns a link where the user manages payment details themselves.
-- preview_plan_change: data { plan: 'ignition', 'momentum' or 'apex', interval: 'monthly' or 'yearly' }. Shows the cost of a change without making it. Plan changes are made by the user.
+- preview_plan_change: data { plan: 'ignition', 'momentum' or 'apex', interval: 'monthly' or 'yearly' }. Shows the cost of a change without making it: proratedAmount is charged today when chargedNow is true (an interval change), otherwise it is added to the next invoice on effectiveDate. Plan changes are made by the user.
 - list_notifications: no fields
 - mark_notifications_read: data { ids: [numbers] } or data { all: true }
 - list_saved_replies: no fields
