@@ -26,6 +26,9 @@ Actions and their fields:
 - remove_warming: id. Takes the account out of Nexus warming.
 - skip_warmup: id, data { confirm: true }. Ends the warmup hold now, so outreach, scraping and inbox sync start at once. Only when the user asks for it by name, after you tell them the risk: new logins that act straight away are more likely to be restricted. Never on an account with a sign-in or Facebook problem.
 - live_session_link: id. Returns the page where the user clears a captcha or login checkpoint in a browser. This cannot be done through MCP.
+- create_shared_link: id, data { confirm: true }. Returns a link that opens this one account's Live Session without a MessengerFlow login, for a teammate who has to sign in or clear a check. Only when the user asks for it, after you tell them that anyone with the link can control the account until it expires, 24 hours later. It is refused until the user has signed in to the account once themselves, through live_session_link. If the account already has an active link this is also refused. Add replace: true to data only when the user wants the old link turned off, which also ends a session opened with it. The link is shown once: give it to the user and never send it to anyone else or open it yourself.
+- get_shared_link: id. Returns whether the account can be shared (can_share), whether a shared link is active, when it expires and when it was last used. It cannot return the link itself.
+- revoke_shared_link: id. Turns the shared link off now and ends a session opened with it.
 
 The setup plan is the only way to publish posts and change a profile: picture, cover, bio, work, education, city and hometown. The Facebook name cannot be changed here. Steps run in stages about a day apart, during daytime in the account's proxy location, and only once the account has finished its warmup hold: picture and cover, then bio, work and education, then city and hometown, then one post per day. So a post is not instant. Nothing runs while account_enabled is false, so tell the user to turn the account on. It needs the setup feature on the user's account. Tell the user that adding work or education makes Facebook publish a public update, and so does a new picture or cover. All plan fields are optional: picture and cover (keys from upload_media), bio (max 101 chars), work { company, position } (Facebook needs both), education { school }, city, hometown, posts [{ text (max 2000 chars), image (key from upload_media), audience: 'public' or 'friends' }] (max 10), cleanup (boolean, clears old posts first). A step that already ran is not repeated.
 
@@ -40,7 +43,7 @@ export function registerAccountTools(server: McpServer) {
         'list', 'get', 'add', 'update', 'delete', 'get_stats', 'get_logs', 'get_activity',
         'get_setup', 'set_setup', 'resume_setup', 'cancel_setup',
         'get_warming', 'set_warming', 'remove_warming', 'live_session_link', 'get_usage', 'skip_warmup',
-        'list_friends',
+        'list_friends', 'create_shared_link', 'get_shared_link', 'revoke_shared_link',
       ]).describe('Action to perform'),
       id: z.guid().optional().describe('Account ID'),
       data: z.record(z.string(), z.unknown()).optional().describe('Fields for the action, listed in the tool description'),
@@ -129,6 +132,19 @@ export function registerAccountTools(server: McpServer) {
               url: `${new URL(config.baseUrl).origin}/dashboard/accounts/${id}`,
               instructions: 'Open this page and start a Live Session to clear the captcha or login checkpoint.',
             }
+            break
+          case 'create_shared_link':
+            if (!id) return failure('Account ID is required')
+            if (data?.confirm !== true) return failure('Tell the user that anyone with the link can control this account for 24 hours, then call again with data { confirm: true } once they have asked for it')
+            result = await api(`/accounts/${id}/session-link`, { method: 'POST', body: { replace: data.replace === true } })
+            break
+          case 'get_shared_link':
+            if (!id) return failure('Account ID is required')
+            result = await api(`/accounts/${id}/session-link`)
+            break
+          case 'revoke_shared_link':
+            if (!id) return failure('Account ID is required')
+            result = await api(`/accounts/${id}/session-link`, { method: 'DELETE' })
             break
         }
 

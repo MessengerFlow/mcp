@@ -67,7 +67,7 @@ An API key cannot change the login email or password, cancel or change the plan,
 | Tool | Description |
 |------|-------------|
 | `manage_campaigns` | Create, update, start/stop, delete campaigns. View leads and activity. |
-| `manage_accounts` | Add and update Facebook accounts. View stats, usage, logs and friends. Profile setup, warming and Live Session links. |
+| `manage_accounts` | Add and update Facebook accounts. View stats, usage, logs and friends. Profile setup, warming, Live Session links and shared links for a teammate. |
 | `manage_leads` | Import CSV, scrape groups/pages, find and join groups, merge, export lead collections. |
 | `manage_inbox` | View conversations, search, send messages, manage read status. |
 | `get_analytics` | Dashboard stats, activity charts, performance metrics. |
