@@ -5,6 +5,10 @@ const ENCODED_PREFIX = 'mcp_'
 const KNOWN_CALLBACKS = [
   'https://claude.ai/api/mcp/auth_callback',
   'https://claude.com/api/mcp/auth_callback',
+  'http://localhost/callback',
+  'http://127.0.0.1/callback',
+  'http://localhost/oauth/callback',
+  'http://127.0.0.1/oauth/callback',
 ]
 
 function publicClient(clientId: string, redirectUris: string[]): OAuthClientInformationFull {
