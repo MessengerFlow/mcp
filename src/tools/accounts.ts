@@ -11,6 +11,7 @@ Actions and their fields:
 - list: optional limit, offset
 - get, get_stats: id
 - delete: id. Refused when this server runs on an API key; the user then deletes the account in the app.
+- get_health: optional id, leave it out for every account. Call it first when something about an account isn't working, or to see which accounts work. Returns how many accounts are needs_user (the user has to do something), waiting (resolves by itself), off or healthy, and for each account a one-sentence summary and every reason, most serious first, with message, since, next_step and needs_user. Also the last sign-ins, warmup, rate limit, proxy state, sign_in_paused when we paused automatic sign-in after repeated failures, and paused_work with the other work we paused, such as campaign messages or inbox sync, each with next_try_at. Tell the user the next_step as it is. A Facebook check, PIN or password problem is always theirs to handle, normally in a Live Session (live_session_link).
 - get_usage: optional id, leave it out for every account. Returns the last 24 hours of friend requests, cold messages, group joins and scrapes, pending friend requests against the cap, the daily budget, and warnings. Check it before anything that adds volume.
 - get_logs: id, optional limit, offset
 - add: data { email (email, FB username or phone), password (6+ chars), secret (optional 2FA setup key, 16-39 chars, not a 6-digit code), display_name (optional), chat_pin (optional, 6 digits), proxy (optional, UUID of the user's own proxy) }
@@ -32,7 +33,7 @@ Actions and their fields:
 
 The setup plan is the only way to publish posts and change a profile: picture, cover, bio, work, education, city and hometown. The Facebook name cannot be changed here. Steps run in stages about a day apart, during daytime in the account's proxy location, and only once the account has finished its warmup hold: picture and cover, then bio, work and education, then city and hometown, then one post per day. So a post is not instant. Nothing runs while account_enabled is false, so tell the user to turn the account on. It needs the setup feature on the user's account. Tell the user that adding work or education makes Facebook publish a public update, and so does a new picture or cover. All plan fields are optional: picture and cover (keys from upload_media), bio (max 101 chars), work { company, position } (Facebook needs both), education { school }, city, hometown, posts [{ text (max 2000 chars), image (key from upload_media), audience: 'public' or 'friends' }] (max 10), cleanup (boolean, clears old posts first). A step that already ran is not repeated.
 
-An account needs attention when banned, invalid_credentials, invalid_2fa, requires_pin, identity_required, error or flagged is true.`
+To find out whether an account needs attention and why, use get_health instead of reading the flags returned by list and get.`
 
 export function registerAccountTools(server: McpServer) {
   server.tool(
@@ -42,7 +43,7 @@ export function registerAccountTools(server: McpServer) {
       action: z.enum([
         'list', 'get', 'add', 'update', 'delete', 'get_stats', 'get_logs', 'get_activity',
         'get_setup', 'set_setup', 'resume_setup', 'cancel_setup',
-        'get_warming', 'set_warming', 'remove_warming', 'live_session_link', 'get_usage', 'skip_warmup',
+        'get_warming', 'set_warming', 'remove_warming', 'live_session_link', 'get_health', 'get_usage', 'skip_warmup',
         'list_friends', 'create_shared_link', 'get_shared_link', 'revoke_shared_link',
       ]).describe('Action to perform'),
       id: z.guid().optional().describe('Account ID'),
@@ -117,6 +118,9 @@ export function registerAccountTools(server: McpServer) {
           case 'remove_warming':
             if (!id) return failure('Account ID is required')
             result = await api(`/accounts/${id}/nexus`, { method: 'DELETE' })
+            break
+          case 'get_health':
+            result = await api('/accounts/health', { params: { id } })
             break
           case 'get_usage':
             result = await api('/accounts/usage', { params: { id } })

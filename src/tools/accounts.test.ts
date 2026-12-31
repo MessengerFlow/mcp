@@ -5,7 +5,7 @@ process.env.MESSENGERFLOW_API_KEY ??= 'mf_test'
 
 const ID = 'aaaaaaaa-0000-4000-8000-000000000001'
 const realFetch = globalThis.fetch
-let calls: Array<{ method: string, path: string, body?: unknown }>
+let calls: Array<{ method: string, path: string, query: string, body?: unknown }>
 let reply: { status: number, body: unknown }
 
 beforeEach(() => {
@@ -13,7 +13,7 @@ beforeEach(() => {
   reply = { status: 200, body: { data: {} } }
   globalThis.fetch = (async (url: string | URL, init: RequestInit = {}) => {
     calls.push({
-      method: init.method ?? 'GET', path: new URL(url).pathname,
+      method: init.method ?? 'GET', path: new URL(url).pathname, query: new URL(url).search,
       ...(init.body ? { body: JSON.parse(String(init.body)) } : {}),
     })
     return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'content-type': 'application/json' } })
@@ -55,6 +55,22 @@ test('reads and revokes the shared link', async () => {
   await call({ action: 'revoke_shared_link', id: ID })
   assert.deepEqual(calls.map(c => c.method), ['GET', 'DELETE'])
   assert.ok(calls.every(c => c.path.endsWith(`/accounts/${ID}/session-link`)))
+})
+
+test('reads the health of every account, or of one', async () => {
+  reply.body = { data: { overview: { total: 1, needs_user: 0, waiting: 1, off: 0, healthy: 0 }, accounts: [{ id: ID, status: 'waiting' }] } }
+  const all = await call({ action: 'get_health' })
+  await call({ action: 'get_health', id: ID })
+  assert.deepEqual(JSON.parse(all.content[0].text), reply.body)
+  assert.ok(calls.every(c => c.method === 'GET' && c.path.endsWith('/accounts/health')))
+  assert.deepEqual(calls.map(c => c.query), ['', `?id=${ID}`])
+})
+
+test('passes on that an account was not found', async () => {
+  reply = { status: 404, body: { message: 'Account not found' } }
+  const missing = await call({ action: 'get_health', id: ID })
+  assert.equal(missing.isError, true)
+  assert.match(missing.content[0].text, /Account not found/)
 })
 
 test('needs an account id', async () => {
