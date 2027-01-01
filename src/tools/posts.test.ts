@@ -27,7 +27,7 @@ afterEach(() => { globalThis.fetch = realFetch })
 async function registered() {
   const { registerPostsTools } = await import('./posts.js')
   let args: any[] = []
-  registerPostsTools({ tool: (...given: any[]) => { args = given } } as any)
+  registerPostsTools({ tool: (...given: any[]) => { if (given[0] === 'manage_posts') args = given } } as any)
   return { name: args[0], description: args[1] as string, schema: z.object(args[2]), hints: args[3], handler: args[4] }
 }
 

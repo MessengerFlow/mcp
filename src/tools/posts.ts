@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { api } from '../client.js'
 import { failure, success } from './result.js'
 
-const DESCRIPTION = `Read the posts on one of the user's own Facebook accounts and move posts to Facebook's trash. Posts stay in the trash for about 30 days and the user can restore them on Facebook. This tool never deletes permanently, never archives and never empties the trash.
+const DESCRIPTION = `Read the posts on one of the user's own Facebook accounts and move posts to Facebook's trash. Posts stay in the trash for about 30 days and the user can restore them on Facebook. This tool never deletes permanently, never archives and never empties the trash. To only look at posts already read, use view_posts.
 
 Actions, each with id (the account id):
 - read_posts: opens the account and reads its list of posts in the background, month by month, friends-only posts included. Optional data with one of { before }, { after } or { from, to } reads only the months those dates touch: use it whenever the user cares about certain dates. Without dates it reads back to the month the account was opened, which takes about 25 minutes for 5 years of posts. While a read or a deletion runs, campaigns, follow-ups and replies on that account wait: say so before a long one. Returns a job. Call get_job until status is 'done', then list_posts.
@@ -24,6 +24,12 @@ One run deletes at most 50 posts, in small groups with pauses, and can take 30 m
 Job status: 'preview' waits for confirmation, 'expired' is a preview that was not confirmed in time, 'pending' waits for its turn or for the account to be free, which can take hours when other posts work is ahead, 'running', 'done', 'stopped', 'failed'. message says it in words. Do not poll more than once a minute. Status of each post: 'waiting', 'in_progress', 'trashed', 'not_found' (no longer in the list), 'failed' (not moved, error says why), 'unconfirmed' (Facebook did not show enough to prove the result, so the user should look at the trash on Facebook: never call it deleted), 'skipped'.
 
 Limits: one posts job per account at a time, and per account in 24 hours 10 reads, of which 3 longer than a year, and 6 deletions. The account's Facebook language must be English. If Facebook asks the account to sign in or pass a check, the job fails and says so: tell the user and do not try again until they have signed in through a Live Session.`
+
+const VIEW_DESCRIPTION = `Look at the posts already read from one of the user's own Facebook accounts, and at the status of a read or deletion. Changes nothing and does not open the account. To read the posts again or delete some use manage_posts.
+
+Actions, each with id (the account id):
+- list_posts: the posts from the last finished read, newest first. Optional data { limit (default 50, at most 200), offset }. covers is the range of dates that was read, and uncertain_months are months where Facebook may not have shown every post. Never call the list complete when complete is false, and tell the user about any warning.
+- get_job: data { job_id }. The status of a read, a preview or a deletion, with a result for each post. Do not poll more than once a minute.`
 
 const READ_FIELDS = new Set(['before', 'after', 'from', 'to'])
 
@@ -98,6 +104,28 @@ export function registerPostsTools(server: McpServer) {
       }).strict().optional().describe('Fields for the action, listed in the tool description'),
     },
     { title: 'Account posts', readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    async ({ action, id, data }) => {
+      try {
+        return await runPostsAction(action, id, data)
+      } catch (e: any) {
+        return failure(e.message)
+      }
+    },
+  )
+
+  server.tool(
+    'view_posts',
+    VIEW_DESCRIPTION,
+    {
+      action: z.enum(['list_posts', 'get_job']).describe('What to look at'),
+      id: z.guid().describe('Account ID'),
+      data: z.object({
+        limit: z.number().int().min(1).max(200).optional().describe('list_posts: how many posts to return (default 50)'),
+        offset: z.number().int().min(0).optional().describe('list_posts: how many posts to skip'),
+        job_id: z.guid().optional().describe('get_job: the id returned by read_posts or preview_delete'),
+      }).strict().optional().describe('Fields for the action, listed in the tool description'),
+    },
+    { title: 'Account posts (view)', readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     async ({ action, id, data }) => {
       try {
         return await runPostsAction(action, id, data)

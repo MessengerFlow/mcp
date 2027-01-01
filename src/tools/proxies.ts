@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { api } from '../client.js'
 import { failure, success } from './result.js'
 
-const DESCRIPTION = `Manage the user's own proxies and choose between managed and own proxies.
+const DESCRIPTION = `Manage the user's own proxies and choose between managed and own proxies. To only look, use view_proxies.
 
 Actions and their fields:
 - list: no fields. Passwords are never returned.
@@ -16,50 +16,63 @@ Actions and their fields:
 
 Managed proxies are assigned automatically and cannot be attached or edited here. Proxy passwords passed here appear in this conversation.`
 
+const VIEW_DESCRIPTION = `Look at the user's own proxies. Changes nothing. To change them use manage_proxies.
+
+Actions:
+- list: no fields. Passwords are never returned.`
+
+const VIEW_ACTIONS = ['list'] as const
+
 export function registerProxyTools(server: McpServer) {
-  server.tool(
-    'manage_proxies',
-    DESCRIPTION,
-    {
-      action: z.enum(['list', 'add', 'add_many', 'update', 'delete', 'verify', 'set_mode']).describe('Action to perform'),
-      id: z.guid().optional().describe('Proxy ID'),
-      data: z.record(z.string(), z.unknown()).optional().describe('Fields for the action, listed in the tool description'),
-    },
-    { title: 'Proxies', destructiveHint: true, openWorldHint: true },
-    async ({ action, id, data }) => {
-      try {
-        let result: unknown
+  const input = {
+    action: z.enum(['list', 'add', 'add_many', 'update', 'delete', 'verify', 'set_mode']).describe('Action to perform'),
+    id: z.guid().optional().describe('Proxy ID'),
+    data: z.record(z.string(), z.unknown()).optional().describe('Fields for the action, listed in the tool description'),
+  }
 
-        switch (action) {
-          case 'list':
-            result = await api('/proxies')
-            break
-          case 'add':
-            result = await api('/proxies', { method: 'POST', body: data })
-            break
-          case 'add_many':
-            result = await api('/proxies/bulk', { method: 'POST', body: data })
-            break
-          case 'update':
-            if (!id) return failure('Proxy ID is required')
-            result = await api(`/proxies/${id}`, { method: 'PATCH', body: data })
-            break
-          case 'delete':
-            if (!id) return failure('Proxy ID is required')
-            result = await api(`/proxies/${id}`, { method: 'DELETE' })
-            break
-          case 'verify':
-            result = await api('/proxies/verify', { method: 'POST', body: data })
-            break
-          case 'set_mode':
-            result = await api('/proxies/mode', { method: 'POST', body: data })
-            break
-        }
+  const handle = async ({ action, id, data }: z.infer<z.ZodObject<typeof input>>) => {
+    try {
+      let result: unknown
 
-        return success(result)
-      } catch (e: any) {
-        return failure(e.message)
+      switch (action) {
+        case 'list':
+          result = await api('/proxies')
+          break
+        case 'add':
+          result = await api('/proxies', { method: 'POST', body: data })
+          break
+        case 'add_many':
+          result = await api('/proxies/bulk', { method: 'POST', body: data })
+          break
+        case 'update':
+          if (!id) return failure('Proxy ID is required')
+          result = await api(`/proxies/${id}`, { method: 'PATCH', body: data })
+          break
+        case 'delete':
+          if (!id) return failure('Proxy ID is required')
+          result = await api(`/proxies/${id}`, { method: 'DELETE' })
+          break
+        case 'verify':
+          result = await api('/proxies/verify', { method: 'POST', body: data })
+          break
+        case 'set_mode':
+          result = await api('/proxies/mode', { method: 'POST', body: data })
+          break
       }
-    },
+
+      return success(result)
+    } catch (e: any) {
+      return failure(e.message)
+    }
+  }
+
+  server.tool('manage_proxies', DESCRIPTION, input, { title: 'Proxies', readOnlyHint: false, destructiveHint: true, openWorldHint: true }, handle)
+
+  server.tool(
+    'view_proxies',
+    VIEW_DESCRIPTION,
+    { action: z.enum(VIEW_ACTIONS).describe('What to look at') },
+    { title: 'Proxies (view)', readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    handle,
   )
 }

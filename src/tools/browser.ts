@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { api } from '../client.js'
 import { failure, success, successWithImage } from './result.js'
 
-const DESCRIPTION = `Open a browser signed in as one of the user's Facebook accounts, look at pages and move between them. Use it only when no other tool covers the task, for example to read a profile, a group or the Messenger inbox as the account sees it. It is a closed beta: it works only when limits.browserAgent is true in manage_settings get_plan.
+const DESCRIPTION = `Open a browser signed in as one of the user's Facebook accounts, look at pages and move between them. Use it only when no other tool covers the task, for example to read a profile, a group or the Messenger inbox as the account sees it. It is a closed beta: it works only when limits.browserAgent is true in view_settings get_plan.
 
 Actions, each with id (the account id):
 - start: signs the account in. Takes 30 seconds to a few minutes. Returns state 'ready', or 'starting' with a note to call status again.

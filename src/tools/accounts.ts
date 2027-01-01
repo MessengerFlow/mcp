@@ -5,7 +5,7 @@ import { config } from '../config.js'
 import { redactAccounts } from './redact.js'
 import { failure, success } from './result.js'
 
-const DESCRIPTION = `Add, update and delete Facebook accounts. View account stats and logs.
+const DESCRIPTION = `Add, update and delete Facebook accounts. View account stats and logs. To only look, use view_accounts.
 
 Actions and their fields:
 - list: optional limit, offset
@@ -35,127 +35,150 @@ The setup plan is the only way to publish posts and change a profile: picture, c
 
 To find out whether an account needs attention and why, use get_health instead of reading the flags returned by list and get. sign_in_paused { since, next_try_at } means signing in kept failing, so MessengerFlow stopped and retries by itself. next_try_at is only when the next try can happen: a failed try moves it on. To start sooner, the user signs in through live_session_link.`
 
+const VIEW_DESCRIPTION = `Look at the user's Facebook accounts. Changes nothing. To change an account use manage_accounts.
+
+Actions and their fields:
+- list: optional limit, offset
+- get, get_stats: id
+- get_health: optional id, leave it out for every account. Call it first when something about an account isn't working, or to see which accounts work. Returns how many accounts are needs_user (the user has to do something), waiting (resolves by itself), off or healthy, and for each account a one-sentence summary and every reason, most serious first, with its next_step. Tell the user the next_step as it is.
+- get_usage: optional id, leave it out for every account. The last 24 hours of friend requests, cold messages, group joins and scrapes, pending friend requests against the cap, the daily budget, and warnings. Check it before anything that adds volume.
+- get_logs: id, optional limit, offset
+- get_activity: id, optional limit (max 100), offset
+- list_friends: id, optional limit, offset, data { search (name, profile handle or numeric id) }. The account's current Facebook friends, most mutual friends first. synced_at says when the list was last read, null means not yet.
+- get_setup: id. The account's post and profile plan, the progress of each step, account_enabled, and credits (account setups the user has left).
+- get_warming: id. The Nexus warming settings.
+- live_session_link: id. Returns the page where the user clears a captcha or login checkpoint in a browser. The user has to open it.
+- get_shared_link: id. Whether the account can be shared, whether a shared link is active, when it expires and when it was last used. It cannot return the link itself.`
+
+const VIEW_ACTIONS = ['list', 'get', 'get_stats', 'get_logs', 'get_activity', 'get_health', 'get_usage', 'list_friends', 'get_setup', 'get_warming', 'get_shared_link', 'live_session_link'] as const
+
 export function registerAccountTools(server: McpServer) {
-  server.tool(
-    'manage_accounts',
-    DESCRIPTION,
-    {
-      action: z.enum([
-        'list', 'get', 'add', 'update', 'delete', 'get_stats', 'get_logs', 'get_activity',
-        'get_setup', 'set_setup', 'resume_setup', 'cancel_setup',
-        'get_warming', 'set_warming', 'remove_warming', 'live_session_link', 'get_health', 'get_usage', 'skip_warmup',
-        'list_friends', 'create_shared_link', 'get_shared_link', 'revoke_shared_link',
-      ]).describe('Action to perform'),
-      id: z.guid().optional().describe('Account ID'),
-      data: z.record(z.string(), z.unknown()).optional().describe('Fields for the action, listed in the tool description'),
-      limit: z.number().optional().describe('Page size, up to 200'),
-      offset: z.number().optional().describe('Rows to skip'),
-    },
-    { title: 'Facebook accounts', destructiveHint: true, openWorldHint: true },
-    async ({ action, id, data, limit, offset }) => {
-      try {
-        let result: unknown
+  const input = {
+    action: z.enum([
+      'list', 'get', 'add', 'update', 'delete', 'get_stats', 'get_logs', 'get_activity',
+      'get_setup', 'set_setup', 'resume_setup', 'cancel_setup',
+      'get_warming', 'set_warming', 'remove_warming', 'live_session_link', 'get_health', 'get_usage', 'skip_warmup',
+      'list_friends', 'create_shared_link', 'get_shared_link', 'revoke_shared_link',
+    ]).describe('Action to perform'),
+    id: z.guid().optional().describe('Account ID'),
+    data: z.record(z.string(), z.unknown()).optional().describe('Fields for the action, listed in the tool description'),
+    limit: z.number().optional().describe('Page size, up to 200'),
+    offset: z.number().optional().describe('Rows to skip'),
+  }
 
-        switch (action) {
-          case 'list':
-            result = redactAccounts(await api('/accounts', { params: { limit, offset } }))
-            break
-          case 'get':
-            if (!id) return failure('Account ID is required')
-            result = redactAccounts(await api(`/accounts/${id}`))
-            break
-          case 'add':
-            result = await api('/accounts', { method: 'POST', body: data })
-            break
-          case 'update':
-            if (!id) return failure('Account ID is required')
-            result = await api('/accounts', { method: 'PATCH', body: { id, ...data } })
-            break
-          case 'delete':
-            if (!id) return failure('Account ID is required')
-            result = await api('/accounts', { method: 'DELETE', body: { id } })
-            break
-          case 'get_stats':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/stats`)
-            break
-          case 'get_logs':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/logs`, { params: { limit, offset } })
-            break
-          case 'get_activity':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/activity`, { params: { limit, offset } })
-            break
-          case 'list_friends':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/friends`, { params: { limit, offset, search: typeof data?.search === 'string' ? data.search : undefined } })
-            break
-          case 'get_setup':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/setup`)
-            break
-          case 'set_setup':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/setup`, { method: 'PUT', body: data })
-            break
-          case 'resume_setup':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/setup/resume`, { method: 'POST' })
-            break
-          case 'cancel_setup':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/setup`, { method: 'DELETE' })
-            break
-          case 'get_warming':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/nexus`)
-            break
-          case 'set_warming':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/nexus`, { method: 'POST', body: data })
-            break
-          case 'remove_warming':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/nexus`, { method: 'DELETE' })
-            break
-          case 'get_health':
-            result = await api('/accounts/health', { params: { id } })
-            break
-          case 'get_usage':
-            result = await api('/accounts/usage', { params: { id } })
-            break
-          case 'skip_warmup':
-            if (!id) return failure('Account ID is required')
-            if (data?.confirm !== true) return failure('Tell the user the risk, then call again with data { confirm: true } once they have asked for it')
-            result = await api(`/accounts/${id}/skip-warmup`, { method: 'POST' })
-            break
-          case 'live_session_link':
-            if (!id) return failure('Account ID is required')
-            result = {
-              url: `${new URL(config.baseUrl).origin}/dashboard/accounts/${id}`,
-              instructions: 'Open this page and start a Live Session to clear the captcha or login checkpoint.',
-            }
-            break
-          case 'create_shared_link':
-            if (!id) return failure('Account ID is required')
-            if (data?.confirm !== true) return failure('Tell the user that anyone with the link can control this account for 24 hours, then call again with data { confirm: true } once they have asked for it')
-            result = await api(`/accounts/${id}/session-link`, { method: 'POST', body: { replace: data.replace === true } })
-            break
-          case 'get_shared_link':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/session-link`)
-            break
-          case 'revoke_shared_link':
-            if (!id) return failure('Account ID is required')
-            result = await api(`/accounts/${id}/session-link`, { method: 'DELETE' })
-            break
-        }
+  const handle = async ({ action, id, data, limit, offset }: z.infer<z.ZodObject<typeof input>>) => {
+    try {
+      let result: unknown
 
-        return success(result)
-      } catch (e: any) {
-        return failure(e.message)
+      switch (action) {
+        case 'list':
+          result = redactAccounts(await api('/accounts', { params: { limit, offset } }))
+          break
+        case 'get':
+          if (!id) return failure('Account ID is required')
+          result = redactAccounts(await api(`/accounts/${id}`))
+          break
+        case 'add':
+          result = await api('/accounts', { method: 'POST', body: data })
+          break
+        case 'update':
+          if (!id) return failure('Account ID is required')
+          result = await api('/accounts', { method: 'PATCH', body: { id, ...data } })
+          break
+        case 'delete':
+          if (!id) return failure('Account ID is required')
+          result = await api('/accounts', { method: 'DELETE', body: { id } })
+          break
+        case 'get_stats':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/stats`)
+          break
+        case 'get_logs':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/logs`, { params: { limit, offset } })
+          break
+        case 'get_activity':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/activity`, { params: { limit, offset } })
+          break
+        case 'list_friends':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/friends`, { params: { limit, offset, search: typeof data?.search === 'string' ? data.search : undefined } })
+          break
+        case 'get_setup':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/setup`)
+          break
+        case 'set_setup':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/setup`, { method: 'PUT', body: data })
+          break
+        case 'resume_setup':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/setup/resume`, { method: 'POST' })
+          break
+        case 'cancel_setup':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/setup`, { method: 'DELETE' })
+          break
+        case 'get_warming':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/nexus`)
+          break
+        case 'set_warming':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/nexus`, { method: 'POST', body: data })
+          break
+        case 'remove_warming':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/nexus`, { method: 'DELETE' })
+          break
+        case 'get_health':
+          result = await api('/accounts/health', { params: { id } })
+          break
+        case 'get_usage':
+          result = await api('/accounts/usage', { params: { id } })
+          break
+        case 'skip_warmup':
+          if (!id) return failure('Account ID is required')
+          if (data?.confirm !== true) return failure('Tell the user the risk, then call again with data { confirm: true } once they have asked for it')
+          result = await api(`/accounts/${id}/skip-warmup`, { method: 'POST' })
+          break
+        case 'live_session_link':
+          if (!id) return failure('Account ID is required')
+          result = {
+            url: `${new URL(config.baseUrl).origin}/dashboard/accounts/${id}`,
+            instructions: 'Open this page and start a Live Session to clear the captcha or login checkpoint.',
+          }
+          break
+        case 'create_shared_link':
+          if (!id) return failure('Account ID is required')
+          if (data?.confirm !== true) return failure('Tell the user that anyone with the link can control this account for 24 hours, then call again with data { confirm: true } once they have asked for it')
+          result = await api(`/accounts/${id}/session-link`, { method: 'POST', body: { replace: data.replace === true } })
+          break
+        case 'get_shared_link':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/session-link`)
+          break
+        case 'revoke_shared_link':
+          if (!id) return failure('Account ID is required')
+          result = await api(`/accounts/${id}/session-link`, { method: 'DELETE' })
+          break
       }
-    },
+
+      return success(result)
+    } catch (e: any) {
+      return failure(e.message)
+    }
+  }
+
+  server.tool('manage_accounts', DESCRIPTION, input, { title: 'Facebook accounts', readOnlyHint: false, destructiveHint: true, openWorldHint: true }, handle)
+
+  server.tool(
+    'view_accounts',
+    VIEW_DESCRIPTION,
+    { action: z.enum(VIEW_ACTIONS).describe('What to look at'), id: input.id, data: input.data, limit: input.limit, offset: input.offset },
+    { title: 'Facebook accounts (view)', readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    handle,
   )
 }

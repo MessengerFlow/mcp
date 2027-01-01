@@ -22,7 +22,7 @@ export function registerMediaTools(server: McpServer) {
       url: z.string().describe('Public https link to the file'),
       id: z.guid().optional().describe('Account ID, for setup uploads'),
     },
-    { title: 'Upload media', openWorldHint: true },
+    { title: 'Upload media', readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     async ({ type, url, id }) => {
       try {
         if (type === 'image' || type === 'video' || type === 'voice') {

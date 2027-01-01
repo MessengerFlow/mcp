@@ -66,15 +66,25 @@ An API key cannot change the login email or password, cancel or change the plan,
 
 | Tool | Description |
 |------|-------------|
-| `manage_campaigns` | Create, update, start/stop, delete campaigns. View leads and activity. |
-| `manage_accounts` | Add and update Facebook accounts. See which accounts work, why one does not and what to do next. View stats, usage, logs and friends. Profile setup, warming, Live Session links and shared links for a teammate. |
-| `manage_posts` | List an account's posts and move posts to Facebook's trash, with a preview to confirm first. |
-| `manage_leads` | Import CSV, scrape groups/pages, find and join groups, merge, export lead collections. |
-| `manage_inbox` | View conversations, search, send messages, manage read status. |
-| `get_analytics` | Dashboard stats, activity charts, performance metrics. |
+| `view_campaigns` | Read only. List campaigns, their leads and activity. |
+| `manage_campaigns` | Create, update, start/stop, delete campaigns. |
+| `view_accounts` | Read only. See which accounts work, why one does not and what to do next. Stats, usage, logs, friends, profile setup, warming and the Live Session page. |
+| `manage_accounts` | Add, update and delete Facebook accounts. Profile setup, warming and shared links for a teammate. |
+| `view_posts` | Read only. List the posts already read from an account and check on a read or deletion. |
+| `manage_posts` | Read an account's posts and move posts to Facebook's trash, with a preview to confirm first. |
+| `view_leads` | Read only. List, search and export lead collections. |
+| `manage_leads` | Import CSV, scrape groups/pages, find and join groups, merge, rename and delete lead collections. |
+| `view_inbox` | Read only. List and search conversations, read messages, count unread. |
+| `manage_inbox` | Send messages, update and delete conversations. |
+| `get_analytics` | Read only. Dashboard stats, activity charts, performance metrics. |
+| `view_proxies` | Read only. List your own proxies. |
 | `manage_proxies` | Add, update, verify and delete your own proxies. Switch between managed and own proxies. |
 | `upload_media` | Upload an image, video or voice file from a link for use in messages, campaigns and profile setup. |
-| `manage_settings` | Plan and limits, invoices, notifications, saved replies, campaign drafts, webhooks and feedback. |
+| `view_settings` | Read only. Plan and limits, invoices, the cost of a plan change, notifications, saved replies, campaign drafts and webhooks. |
+| `manage_settings` | Change saved replies, campaign drafts and webhooks, rewrite a message and send feedback. |
+| `manage_browser` | Look at Facebook pages as one of your accounts sees them. Closed beta. |
+
+The `view_` tools never change anything, so an assistant can run them without asking first. The `manage_` tools still accept the same read actions, so connections made before the `view_` tools existed keep working.
 
 ## Resources
 
