@@ -57,8 +57,8 @@ MESSENGERFLOW_API_KEY=mf_your_key npm run dev
 
 To get your API key:
 1. Log in to [app.messengerflow.com](https://app.messengerflow.com)
-2. Go to **Settings > Developers**
-3. On the **API Keys** tab, click **Create Key** and copy the key (starts with `mf_`)
+2. Go to **Integrations**
+3. Under **API keys**, click **Create a key** and copy the key (starts with `mf_`)
 
 An API key cannot change the login email or password, cancel or change the plan, create or revoke API keys, open the billing portal, or delete Facebook accounts. Those are done in the app.
 

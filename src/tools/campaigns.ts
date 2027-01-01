@@ -16,13 +16,12 @@ Actions and their fields:
 - update: id, data with any create field except collection and accounts
 - create: data {
     name (max 50 chars), collection (lead collection UUID, must be finished and contain leads),
-    accounts (array of account UUIDs), messages (1-5 strings, max 2500 chars each),
-    range_min, range_max (messages per account per day, 1-20),
-    rampup_type ('disabled', 'incremental' or 'staged'; staged needs rampup_stages [{ start, end, value }]),
+    accounts (array of account UUIDs), messages (1-5 strings, max 2048 chars each),
+    range_min, range_max (messages per account per day, 1-15),
     timezone (IANA name such as America/New_York),
     active_days (1 = Monday through 7 = Sunday),
     send_friend_requests (boolean),
-    optional: active_hours [{ start: 'HH:MM', end: 'HH:MM' }], rampup_increment and rampup_increment_max (1-20),
+    optional: active_hours [{ start: 'HH:MM', end: 'HH:MM' }],
     follow_ups [{ message, send_after (days, 0-90) }] (max 10), send_on_accept (boolean, wait for the friend request to be accepted),
     accept_delay_days (0-90, with send_on_accept: how many days to wait after acceptance before messaging),
     recontact_after_days (1-3650, allows messaging people this campaign would otherwise skip because they were messaged before, as long as their last message is older than this; leave out to never message anyone twice),
@@ -33,6 +32,8 @@ Actions and their fields:
 To message people again after a gap, build the audience with manage_leads recontact_audience, then create a campaign on it with the same number of days in recontact_after_days. Without that field every lead in it is skipped as already messaged.
 
 Every lead receives every entry in messages, in order, so entries are consecutive parts of one conversation and not alternatives. For variation use spintax inside a message: {Hi|Hello}. Variables: {{first}}, {{last}}, {{name}}, {{id}}.
+
+Accounts speed up on their own: each has its own self-calibrating daily limit that starts low and rises while it sends without problems, and the lower of that limit and the campaign's range applies. There is nothing to set for this.
 
 Campaigns are created paused. Nothing is sent until the start action runs.`
 

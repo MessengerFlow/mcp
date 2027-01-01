@@ -9,7 +9,8 @@ const DESCRIPTION = `Manage lead collections: import, scrape groups or pages, me
 
 Actions and their fields:
 - list_collections: optional limit, offset, search (collection name)
-- get_collection, delete, export, rescrape, retry: id
+- get_collection, delete, export, retry: id
+- rescrape: id, optional data { mode: 'preserve' (default, keeps everyone and adds new people) | 'override' (replaces the list: removes people the new scrape does not find, including ones the user added, except people already in a campaign) }. Use override only when the user asks for it.
 - get_leads: id, optional limit (max 100), offset, search. Each lead has info_lines: the short lines Facebook shows under the name in the member list, such as job title and company, city, and mutual friends. search matches the name and those lines, so it can count how many leads mention a word. It is not the full About page.
 - rename: id, data { name }
 - import: data { name, data: [{ id (Facebook ID, letters and digits), name (optional) }] }. Parse a CSV into this array first.
@@ -111,7 +112,7 @@ export function registerLeadTools(server: McpServer) {
             break
           case 'rescrape':
             if (!id) return failure('Collection ID is required')
-            result = await api(`/leads/${id}/rescrape`, { method: 'POST' })
+            result = await api(`/leads/${id}/rescrape`, { method: 'POST', body: { mode: 'preserve', ...data } })
             break
           case 'retry':
             if (!id) return failure('Collection ID is required')
